@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VibeChart AI | Intelligent Analysis Engine</title>
+
+    <!-- CDN Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'nb-bg': '#ffffff',
+                        'nb-sidebar': '#fcfcfc',
+                        'nb-border': '#e5e7eb',
+                        'nb-text': '#374151',
+                        'nb-accent': '#1a73e8', // Google Blue-ish
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Merriweather', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Font for Academic "Vibe" -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&display=swap"
+        rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #ffffff;
+            color: #374151;
+        }
+
+        h1,
+        h2,
+        h3 {
+            font-family: 'Merriweather', serif;
+        }
+
+        /* NotebookLM-ish subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #e5e7eb;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #d1d5db;
+        }
+
+        .glass-panel {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            /* No heavy shadows, just subtle definition */
+        }
+
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 280px;
+        }
+
+        .main-chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 450px;
+        }
+
+        /* Transition for "Pop" */
+        .fade-in {
+            animation: fadeIn 0.6s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes fadeIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+        }
+    </style>
+</head>
+
+<body class="h-screen w-screen overflow-hidden flex flex-col md:flex-row">
+
+    <!-- SIDEBAR: Inputs & Logs -->
+    <aside id="sidebar"
+        class="w-full md:w-96 h-full bg-nb-sidebar border-r border-nb-border flex flex-col z-20 shrink-0">
+        <div class="p-8 border-b border-nb-border flex items-center justify-between">
+            <div>
+                <h1 class="text-xl font-bold text-gray-900 tracking-tight">VibeChart AI</h1>
+                <p class="text-xs text-gray-500 mt-1 uppercase tracking-widest">Analysis Engine</p>
+            </div>
+            <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 16v-4"></path>
+                    <path d="M12 8h.01"></path>
+                </svg>
+            </div>
+        </div>
+
+        <div class="p-6 space-y-8 flex-1 overflow-y-auto">
+
+            <!-- Step 1: Uploads -->
+            <div class="space-y-4">
+                <h3 class="text-sm font-bold text-gray-900 border-l-2 border-nb-accent pl-3">1. Data Source</h3>
+
+                <div class="group relative">
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">CSV DATASET</label>
+                    <input type="file" id="csvInput" accept=".csv"
+                        class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200 transition-colors cursor-pointer border border-gray-200 rounded-md p-1" />
+                </div>
+
+                <div class="group relative">
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">REFERENCE VISUAL</label>
+                    <input type="file" id="imageInput" accept="image/*"
+                        class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200 transition-colors cursor-pointer border border-gray-200 rounded-md p-1" />
+
+                    <div id="imgPreviewContainer" class="hidden mt-3 p-2 bg-gray-50 border border-gray-200 rounded-md">
+                        <img id="imgPreview"
+                            class="w-full h-auto rounded opacity-90 border border-gray-100 shadow-sm" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: System Logs -->
+            <div class="space-y-2">
+                <h3 class="text-sm font-bold text-gray-900 border-l-2 border-gray-400 pl-3">System Logs</h3>
+                <div id="logConsole"
+                    class="bg-gray-50 border border-gray-200 rounded-lg p-4 h-48 overflow-y-auto font-mono text-xs text-gray-600 leading-relaxed shadow-inner">
+                    <div class="text-gray-400 italic">Waiting for inputs...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- No Deconstruct Button -->
+    </aside>
+
+    <!-- MAIN AREA -->
+    <main id="mainArea" class="flex-1 h-full overflow-y-auto bg-nb-bg relative p-8 md:p-12 scroll-smooth">
+
+        <!-- Header -->
+        <header class="mb-10 max-w-5xl mx-auto">
+            <h2 class="text-3xl font-serif text-gray-900 mb-2">Analysis Dashboard</h2>
+            <p class="text-gray-500 text-sm max-w-prose">
+                The engine analyzes the visual structure of your reference image and applies it to your dataset.
+                Below is the primary matched visualization followed by explorative variations.
+            </p>
+        </header>
+
+        <!-- Content Grid -->
+        <div class="max-w-5xl mx-auto space-y-12 pb-24">
+
+            <!-- Section 1: The Match -->
+            <section id="matchSection" class="hidden fade-in">
+                <div class="flex items-baseline justify-between mb-4 border-b border-gray-100 pb-2">
+                    <h3 class="text-lg font-bold text-gray-800">Primary Analysis</h3>
+                    <span id="matchBadge"
+                        class="text-xs font-mono bg-blue-50 text-blue-700 px-2 py-1 rounded border border-blue-100">DETECTING...</span>
+                </div>
+                <div class="glass-panel p-6 shadow-sm">
+                    <div class="main-chart-wrapper">
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                    <div id="mainChartCaption" class="mt-4 text-xs text-gray-500 text-center font-mono"></div>
+                </div>
+            </section>
+
+            <!-- Section 2: The Gallery -->
+            <section id="gallerySection" class="hidden fade-in">
+                <div class="flex items-baseline justify-between mb-6 border-b border-gray-100 pb-2">
+                    <h3 class="text-lg font-bold text-gray-800">Exploratory Gallery</h3>
+                    <span class="text-xs text-gray-400">9 VARIATIONS GENERATED</span>
+                </div>
+
+                <div id="galleryGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Dynamic Injection -->
+                </div>
+            </section>
+
+            <!-- Loading / Empty -->
+            <div id="loadingState" class="hidden text-center py-20">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mb-4"></div>
+                <p class="text-sm text-gray-500">Processing Data & Pixels...</p>
+            </div>
+
+            <div id="emptyState" class="text-center py-32 opacity-50 select-none">
+                <div class="text-6xl text-gray-200 mb-4 font-serif">Empty</div>
+                <p class="text-gray-400 text-sm">Upload CSV and Reference Image to begin.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Hidden Worker Canvas -->
+    <canvas id="workerCanvas" class="hidden"></canvas>
+
+    <!-- LOGIC CORE -->
+    <script>
+        // --- 0. CONFIG & STATE ---
+        const State = {
+            csvData: [],
+            meta: {
+                numCols: [], // ["Age", "Fare", ...]
+                catCols: []  // ["Sex", "Pclass", ...]
+            },
+            detectedType: null,
+            chartInstances: []
+        };
+
+        const Logger = {
+            el: document.getElementById('logConsole'),
+            log: (msg, type = 'info') => {
+                const colors = { info: 'text-gray-600', success: 'text-green-600 font-bold', error: 'text-red-600 font-bold', warning: 'text-amber-600' };
+                const line = document.createElement('div');
+                line.className = `mb-1 ${colors[type] || colors.info}`;
+                line.textContent = `> ${msg}`;
+
+                // Remove placeholder
+                if (Logger.el.querySelector('.italic')) Logger.el.innerHTML = '';
+
+                Logger.el.appendChild(line);
+                Logger.el.scrollTop = Logger.el.scrollHeight;
+            }
+        };
+
+        // --- 1. DATA ANALYSIS (The Brain) ---
+        const processCSV = (file) => {
+            return new Promise((resolve, reject) => {
+                Papa.parse(file, {
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: (results) => {
+                        if (results.data.length < 2) {
+                            Logger.log("Error: CSV too empty.", "error");
+                            reject();
+                            return;
+                        }
+
+                        State.csvData = results.data;
+                        analyzeMetadata(results.data);
+                        resolve();
+                    },
+                    error: (err) => {
+                        Logger.log("CSV Parse Error: " + err.message, "error");
+                        reject();
+                    }
+                });
+            });
+        };
+
+        const analyzeMetadata = (data) => {
+            const keys = Object.keys(data[0]);
+            const numCols = [];
+            const catCols = [];
+
+            keys.forEach(key => {
+                // Sample first 50 non-null values
+                const samples = data.slice(0, 50).map(r => r[key]).filter(v => v !== null && v !== undefined);
+                if (samples.length === 0) return;
+
+                const isNumber = samples.every(s => typeof s === 'number');
+                const distinctCount = new Set(samples).size;
+
+                // Logic:
+                // - If number and distinctCount > 5 => Numerical (e.g., Age, Fare)
+                // - If string or distinctCount <= 5 => Categorical (e.g., Sex, Pclass even if number)
+
+                if (isNumber && distinctCount > 5) {
+                    numCols.push(key);
+                } else {
+                    catCols.push(key);
+                }
+            });
+
+            State.meta.numCols = numCols;
+            State.meta.catCols = catCols;
+
+            Logger.log("Data Loaded successfully.", "success");
+            Logger.log(`Found ${numCols.length} Numerical: [${numCols.join(', ')}]`);
+            Logger.log(`Found ${catCols.length} Categorical: [${catCols.join(', ')}]`);
+        };
+
+        // --- 2. VISUAL ANALYSIS (The Eye) ---
+        const analyzeImage = (file) => {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.getElementById('workerCanvas');
+                    const ctx = canvas.getContext('2d');
+                    // Scale down for speed
+                    canvas.width = 100;
+                    canvas.height = 100;
+                    ctx.drawImage(img, 0, 0, 100, 100);
+
+                    const frame = ctx.getImageData(0, 0, 100, 100);
+                    const pixels = frame.data;
+
+                    // Pixel Heuristics
+                    // 1. Center Density vs Corners
+                    let centerActivity = 0;
+                    let cornerActivity = 0;
+
+                    // Helper: is pixel colored? (not white/transparent)
+                    const hasColor = (r, g, b, a) => (r < 240 || g < 240 || b < 240) && a > 20;
+
+                    // Scan Center 20x20
+                    for (let y = 40; y < 60; y++) {
+                        for (let x = 40; x < 60; x++) {
+                            const i = (y * 100 + x) * 4;
+                            if (hasColor(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3])) centerActivity++;
+                        }
+                    }
+
+                    // Scan Corners (TopLeft 10x10)
+                    for (let y = 0; y < 10; y++) {
+                        for (let x = 0; x < 10; x++) {
+                            const i = (y * 100 + x) * 4;
+                            if (hasColor(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3])) cornerActivity++;
+                        }
+                    }
+
+                    // Scan for Vertical Lines (Bar Chart)
+                    // Simple Vertical Edge accumulation
+                    let verticalScore = 0;
+                    for (let y = 10; y < 90; y++) {
+                        for (let x = 10; x < 90; x++) {
+                            const i = (y * 100 + x) * 4;
+                            const below = ((y + 1) * 100 + x) * 4;
+                            const rDif = Math.abs(pixels[i] - pixels[below]);
+                            // If low difference vertically but color exists, it might be a solid bar
+                            if (rDif < 10 && hasColor(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3])) verticalScore++;
+                        }
+                    }
+
+                    // DECISION LOGIC
+                    let type = 'bar'; // default
+
+                    // Pie Logic: High Center Activity + Empty Corners
+                    if (centerActivity > 300 && cornerActivity < 50) {
+                        type = 'pie';
+                    } else if (verticalScore > 2000) {
+                        type = 'bar';
+                    } else if (centerActivity < 100) {
+                        // Sparse => Scatter or Line
+                        type = 'scatter';
+                    } else {
+                        type = 'line';
+                    }
+
+                    resolve(type);
+                };
+                img.src = URL.createObjectURL(file);
+
+                // Preview
+                const prev = document.getElementById('imgPreview');
+                prev.src = img.src;
+                document.getElementById('imgPreviewContainer').classList.remove('hidden');
+            });
+        };
+
+        // --- 3. THE MATCHMAKER (Logic) ---
+        const getDataForChart = (type) => {
+            const { numCols, catCols } = State.meta;
+            const data = State.csvData;
+
+            // Random Helper
+            const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+            // 1. SCATTER / BUBBLE (Needs 2+ Numbers)
+            if (type === 'scatter' || type === 'bubble') {
+                if (numCols.length < 2) return null; // Fallback needed
+                const xCol = rand(numCols);
+                let yCol = rand(numCols);
+                while (yCol === xCol && numCols.length > 1) yCol = rand(numCols);
+
+                const rCol = (type === 'bubble' && numCols.length > 2) ? rand(numCols) : null;
+
+                // Transform
+                const points = data.slice(0, 100).map(row => ({
+                    x: row[xCol],
+                    y: row[yCol],
+                    r: rCol ? (row[rCol] / 10) : 5
+                }));
+
+                return {
+                    config: {
+                        datasets: [{
+                            label: `${xCol} vs ${yCol}`,
+                            data: points,
+                            backgroundColor: 'rgba(59, 130, 246, 0.6)'
+                        }]
+                    },
+                    caption: `Correlation between ${xCol} and ${yCol}`
+                };
+            }
+
+            // 2. PIE / DOUGHNUT / POLAR (Needs 1 Cat, 1 Num/Count)
+            if (['pie', 'doughnut', 'polarArea'].includes(type)) {
+                if (catCols.length === 0) return null;
+                const cat = rand(catCols);
+
+                // Aggregate: Count occurences OR Sum a num col
+                // Simplified: Just Count
+                const counts = {};
+                data.forEach(r => {
+                    const c = r[cat];
+                    counts[c] = (counts[c] || 0) + 1;
+                });
+
+                const labels = Object.keys(counts).slice(0, 8); // Limit wedges
+                const values = labels.map(k => counts[k]);
+
+                return {
+                    config: {
+                        labels: labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: generatePalette(labels.length)
+                        }]
+                    },
+                    caption: `Distribution of ${cat}`
+                };
+            }
+
+            // 3. BAR / LINE / RADAR (Needs 1 Cat X-axis, 1 Num Y-axis)
+            if (['bar', 'line', 'radar'].includes(type)) {
+                if (catCols.length === 0 || numCols.length === 0) return null;
+                const cat = rand(catCols);
+                const num = rand(numCols);
+
+                // Aggregate: Average Num by Cat
+                const sums = {};
+                const counts = {};
+
+                data.forEach(r => {
+                    const c = r[cat];
+                    const n = r[num];
+                    if (n !== null) {
+                        if (!sums[c]) { sums[c] = 0; counts[c] = 0; }
+                        sums[c] += n;
+                        counts[c]++;
+                    }
+                });
+
+                const labels = Object.keys(sums).slice(0, 10);
+                const values = labels.map(k => sums[k] / counts[k]);
+
+                return {
+                    config: {
+                        labels: labels,
+                        datasets: [{
+                            label: `Average ${num}`,
+                            data: values,
+                            backgroundColor: type === 'line' ? 'transparent' : 'rgba(59, 130, 246, 0.5)',
+                            borderColor: '#3b82f6',
+                            borderWidth: 2,
+                            fill: type === 'radar'
+                        }]
+                    },
+                    caption: `Avg ${num} by ${cat}`
+                };
+            }
+
+            return null; // unsupported
+        };
+
+        const generatePalette = (n) => {
+            const colors = [
+                '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
+                '#ec4899', '#6366f1', '#14b8a6'
+            ];
+            return Array.from({ length: n }, (_, i) => colors[i % colors.length]);
+        };
+
+        const renderChart = (ctx, type, dataConfig) => {
+            return new Chart(ctx, {
+                type: type,
+                data: dataConfig.config,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { family: 'Inter' } } },
+                        title: { display: false }
+                    },
+                    scales: (type === 'pie' || type === 'doughnut' || type === 'radar' || type === 'polarArea') ? {} : {
+                        x: { grid: { display: false } }, // Clean look
+                        y: { grid: { color: '#f3f4f6' } }
+                    }
+                }
+            });
+        };
+
+        // --- 4. EXECUTOR ---
+        const startEngine = async () => {
+            const csvFile = document.getElementById('csvInput').files[0];
+            const imgFile = document.getElementById('imageInput').files[0];
+
+            if (!csvFile || !imgFile) {
+                Logger.log("Waiting for both files...", "warning");
+                return;
+            }
+
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('loadingState').classList.remove('hidden');
+
+            try {
+                // 1. Parse
+                await processCSV(csvFile);
+
+                // 2. Visualize
+                const detectedType = await analyzeImage(imgFile);
+                State.detectedType = detectedType;
+
+                Logger.log(`Image Analysis: Visual patterns suggest [${detectedType.toUpperCase()}].`, "success");
+                document.getElementById('matchBadge').textContent = detectedType.toUpperCase();
+
+                // 3. Matchmaker (Main Chart)
+                const mainData = getDataForChart(detectedType);
+                if (mainData) {
+                    const ctx = document.getElementById('mainChart').getContext('2d');
+                    if (State.mainInstance) State.mainInstance.destroy();
+                    State.mainInstance = renderChart(ctx, detectedType, mainData);
+                    State.chartInstances.push(State.mainInstance);
+                    document.getElementById('mainChartCaption').textContent = mainData.caption;
+
+                    document.getElementById('matchSection').classList.remove('hidden');
+                } else {
+                    Logger.log(`Could not generate ${detectedType} match due to data constraints.`, "error");
+                }
+
+                // 4. Gallery Loop
+                const galleryEl = document.getElementById('galleryGrid');
+                galleryEl.innerHTML = ''; // Clear
+
+                const allTypes = ['bar', 'line', 'pie', 'doughnut', 'polarArea', 'radar', 'scatter', 'bubble', 'bar']; // 'bar' twice for horizontal
+                // Shuffle
+                const variations = allTypes.filter(t => t !== detectedType).sort(() => 0.5 - Math.random()).slice(0, 9);
+
+                variations.forEach((vType, index) => {
+                    // Try to match data
+                    const vData = getDataForChart(vType);
+                    if (!vData) return;
+
+                    // DOM Creation
+                    const card = document.createElement('div');
+                    card.className = "glass-panel p-4 flex flex-col hover:shadow-md transition-shadow";
+                    card.innerHTML = `
+                         <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-bold uppercase text-gray-400">${vType}</span>
+                         </div>
+                         <div class="chart-wrapper flex-1">
+                             <canvas id="galleryCanvas_${index}"></canvas>
+                         </div>
+                         <div class="mt-2 text-[10px] text-gray-400 font-mono text-center truncate">${vData.caption}</div>
+                     `;
+                    galleryEl.appendChild(card);
+
+                    // Render
+                    const ctx = document.getElementById(`galleryCanvas_${index}`).getContext('2d');
+                    // Force horizontal bar if 'bar' appears again or specifically requested
+                    const actualType = (vType === 'bar' && index > 4) ? 'bar' : vType;
+                    const config = vData;
+                    if (actualType === 'bar' && index > 4) config.config.indexAxis = 'y'; // horizontal variant
+
+                    State.chartInstances.push(renderChart(ctx, actualType, config));
+                });
+
+                document.getElementById('gallerySection').classList.remove('hidden');
+
+            } catch (e) {
+                Logger.log("Critical Error: " + e.message, "error");
+                console.error(e);
+            } finally {
+                document.getElementById('loadingState').classList.add('hidden');
+            }
+        };
+
+        // Listeners
+        document.getElementById('csvInput').addEventListener('change', startEngine);
+        document.getElementById('imageInput').addEventListener('change', startEngine);
+
+    </script>
+</body>
+
+</html>
